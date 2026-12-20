@@ -1,0 +1,653 @@
+```html
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>İş Asistanı - Vade & Tarih</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              800: '#1e293b',
+              900: '#0f172a',
+              950: '#090d16',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    /* Mobil öncelikli dokunma ve kaydırma iyileştirmeleri */
+    body {
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    /* Sayı inputundaki varsayılan okları gizle */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    /* Yumuşak sekme geçiş animasyonu */
+    .tab-panel {
+      animation: fadeSlideIn 0.2s ease-out;
+    }
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Yatay kaydırma çubuğunu gizle (hızlı gün butonları için) */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-200 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex justify-center transition-colors duration-200">
+
+  <!-- Mobil Uygulama Çerçevesi (Masaüstünde ortalanmış telefon görünümü) -->
+  <div class="w-full max-w-[480px] min-h-screen bg-slate-50 dark:bg-navy-950 flex flex-col relative shadow-2xl overflow-x-hidden">
+
+    <!-- Üst Uygulama Çubuğu (Header) -->
+    <header class="sticky top-0 z-20 bg-navy-900 dark:bg-navy-900 text-white px-5 pt-5 pb-4 shadow-md">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-lg font-bold tracking-tight flex items-center gap-2">
+            <!-- Mini Uygulama İkonu -->
+            <span class="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center shadow-inner">
+              <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+              </svg>
+            </span>
+            İş Asistanı
+          </h1>
+          <p id="header-today" class="text-xs text-slate-300 mt-1 font-medium">Yükleniyor...</p>
+        </div>
+
+        <!-- Açık / Koyu Tema Değiştirme Butonu -->
+        <button id="theme-toggle" type="button" aria-label="Temayı değiştir"
+          class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 transition text-slate-200 border border-slate-700/80">
+          <!-- Ay ikonu (Açık modda gösterilir) -->
+          <svg id="icon-moon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+          </svg>
+          <!-- Güneş ikonu (Koyu modda gösterilir) -->
+          <svg id="icon-sun" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Ana İçerik Alanı -->
+    <main class="flex-1 px-4 pt-5 pb-24 space-y-4">
+
+      <!-- ==================== SEKME 1: GÜN EKLE / ÇIKAR ==================== -->
+      <section id="tab-add" class="tab-panel space-y-4">
+
+        <!-- Başlangıç Tarihi Kartı -->
+        <div class="bg-white dark:bg-navy-800 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-700/60">
+          <div class="flex items-center justify-between mb-2">
+            <label for="add-start-date" class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Başlangıç Tarihi
+            </label>
+            <button id="btn-reset-today" type="button"
+              class="text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 rounded-lg active:scale-95 transition">
+              Bugün
+            </button>
+          </div>
+          <input id="add-start-date" type="date"
+            class="w-full bg-slate-50 dark:bg-navy-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-base font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600 transition">
+        </div>
+
+        <!-- Gün Sayısı Giriş Kartı -->
+        <div class="bg-white dark:bg-navy-800 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-700/60 space-y-4">
+
+          <!-- Ekle / Çıkar Anahtarı -->
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              İşlem & Gün Sayısı
+            </span>
+            <div class="inline-flex bg-slate-100 dark:bg-navy-900 p-1 rounded-xl border border-slate-200/60 dark:border-slate-700/60">
+              <button id="mode-add" type="button"
+                class="px-3 py-1 rounded-lg text-xs font-bold transition bg-navy-900 text-white dark:bg-blue-600 shadow-sm">
+                Ekle (+)
+              </button>
+              <button id="mode-sub" type="button"
+                class="px-3 py-1 rounded-lg text-xs font-bold transition text-slate-600 dark:text-slate-400">
+                Çıkar (-)
+              </button>
+            </div>
+          </div>
+
+          <!-- Artır / Azalt ve Sayı Girişi -->
+          <div class="flex items-center gap-2">
+            <button id="btn-step-minus" type="button" aria-label="1 gün azalt"
+              class="w-12 h-12 rounded-xl bg-slate-100 dark:bg-navy-900 hover:bg-slate-200 dark:hover:bg-slate-800 active:scale-95 transition flex items-center justify-center text-xl font-bold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shrink-0">
+              −
+            </button>
+
+            <div class="relative flex-1">
+              <input id="days-input" type="number" inputmode="numeric" value="180"
+                class="w-full h-12 text-center bg-slate-50 dark:bg-navy-900 border border-slate-200 dark:border-slate-700 rounded-xl text-2xl font-extrabold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600 transition">
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 pointer-events-none">
+                gün
+              </span>
+            </div>
+
+            <button id="btn-step-plus" type="button" aria-label="1 gün artır"
+              class="w-12 h-12 rounded-xl bg-slate-100 dark:bg-navy-900 hover:bg-slate-200 dark:hover:bg-slate-800 active:scale-95 transition flex items-center justify-center text-xl font-bold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shrink-0">
+              +
+            </button>
+          </div>
+
+          <!-- Hızlı Vade Butonları -->
+          <div>
+            <p class="text-[11px] font-medium text-slate-400 dark:text-slate-500 mb-2">Hızlı Seçim</p>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" data-days="30" class="preset-btn px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 active:scale-95 transition">30</button>
+              <button type="button" data-days="45" class="preset-btn px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 active:scale-95 transition">45</button>
+              <button type="button" data-days="60" class="preset-btn px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 active:scale-95 transition">60</button>
+              <button type="button" data-days="90" class="preset-btn px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 active:scale-95 transition">90</button>
+              <button type="button" data-days="120" class="preset-btn px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 active:scale-95 transition">120</button>
+              <button type="button" data-days="180" class="preset-btn px-3.5 py-2 rounded-xl text-xs font-bold border border-blue-600 bg-blue-600 text-white shadow-sm active:scale-95 transition">180</button>
+              <button type="button" data-days="360" class="preset-btn px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 active:scale-95 transition">360</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Anlık Sonuç Kartı -->
+        <div class="bg-navy-900 dark:bg-navy-800 text-white rounded-3xl p-5 shadow-lg border border-slate-800 relative overflow-hidden">
+          <!-- Dekoratif arka plan ışığı -->
+          <div class="absolute -top-12 -right-12 w-36 h-36 bg-blue-600/20 rounded-full blur-2xl pointer-events-none"></div>
+
+          <div class="relative z-10">
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <span id="result-label" class="text-xs font-semibold uppercase tracking-wider text-blue-300">
+                180 Gün Sonra
+              </span>
+
+              <!-- Kopyala Butonu -->
+              <button id="btn-copy-result" type="button"
+                class="inline-flex items-center gap-1.5 text-xs font-semibold bg-white/10 hover:bg-white/20 active:scale-95 transition px-3 py-1.5 rounded-xl text-white border border-white/10">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                </svg>
+                Kopyala
+              </button>
+            </div>
+
+            <!-- Büyük Tarih Gösterimi -->
+            <div id="result-date-text" class="text-3xl font-extrabold tracking-tight leading-tight">
+              —
+            </div>
+            <div class="flex items-center gap-2 mt-1.5">
+              <span id="result-day-name" class="text-lg font-medium text-slate-300">—</span>
+              <span id="result-short-date" class="text-xs font-mono bg-white/10 px-2 py-0.5 rounded-md text-slate-200"></span>
+            </div>
+
+            <!-- Akıllı Hafta Sonu Uyarısı (Sadece Cumartesi / Pazar ise görünür) -->
+            <div id="weekend-alert" class="hidden mt-4 bg-amber-500/15 border border-amber-400/40 rounded-2xl p-3.5 flex items-start gap-3">
+              <span class="shrink-0 mt-0.5 w-6 h-6 rounded-full bg-amber-500 text-navy-900 flex items-center justify-center font-extrabold text-xs">
+                !
+              </span>
+              <div class="flex-1 min-w-0">
+                <p id="weekend-title" class="text-xs font-bold text-amber-300 uppercase tracking-wide">
+                  Hafta Sonuna Denk Geliyor
+                </p>
+                <p class="text-sm font-semibold text-white mt-0.5">
+                  İlk İş Günü: <span id="next-business-day" class="text-amber-300 underline decoration-amber-400/60 underline-offset-2">—</span>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SEKME 2: GÜN FARKI ==================== -->
+      <section id="tab-diff" class="tab-panel hidden space-y-4">
+
+        <div class="bg-white dark:bg-navy-800 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-700/60 space-y-4">
+          <!-- Başlangıç Tarihi -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="diff-start-date" class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Başlangıç Tarihi
+              </label>
+              <button id="btn-diff-today" type="button"
+                class="text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 rounded-lg active:scale-95 transition">
+                Bugün
+              </button>
+            </div>
+            <input id="diff-start-date" type="date"
+              class="w-full bg-slate-50 dark:bg-navy-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-base font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600 transition">
+          </div>
+
+          <!-- Bitiş / Vade Tarihi -->
+          <div>
+            <label for="diff-end-date" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+              Bitiş / Vade Tarihi
+            </label>
+            <input id="diff-end-date" type="date"
+              class="w-full bg-slate-50 dark:bg-navy-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-base font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600 transition">
+          </div>
+        </div>
+
+        <!-- Gün Farkı Sonuç Kartı -->
+        <div class="bg-navy-900 dark:bg-navy-800 text-white rounded-3xl p-5 shadow-lg border border-slate-800 relative overflow-hidden">
+          <div class="absolute -bottom-10 -left-10 w-36 h-36 bg-emerald-500/15 rounded-full blur-2xl pointer-events-none"></div>
+
+          <div class="relative z-10">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                Toplam Süre
+              </span>
+              <span id="diff-status-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                —
+              </span>
+            </div>
+
+            <div class="flex items-baseline gap-2">
+              <span id="diff-days-total" class="text-5xl font-extrabold tracking-tight">0</span>
+              <span class="text-xl font-semibold text-slate-300">gün</span>
+            </div>
+
+            <div class="mt-4 pt-4 border-t border-slate-700/80 grid grid-cols-2 gap-3 text-sm">
+              <div class="bg-white/5 rounded-xl p-3">
+                <p class="text-[11px] text-slate-400 font-medium">Yaklaşık Ay</p>
+                <p id="diff-months-text" class="font-bold text-white mt-0.5">—</p>
+              </div>
+              <div class="bg-white/5 rounded-xl p-3">
+                <p class="text-[11px] text-slate-400 font-medium">Hafta Bazında</p>
+                <p id="diff-weeks-text" class="font-bold text-white mt-0.5">—</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Alt Navigasyon Çubuğu (Native Android Tarzı) -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] bg-white/95 dark:bg-navy-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-3 py-2 z-30">
+      <div class="grid grid-cols-3 gap-1">
+        <!-- Sekme 1: Vade Hesapla -->
+        <button id="nav-tab-add" type="button"
+          class="flex flex-col items-center justify-center py-1.5 rounded-xl text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+          </svg>
+          <span class="text-[11px] font-bold">Vade Hesapla</span>
+        </button>
+
+        <!-- Sekme 2: Gün Farkı -->
+        <button id="nav-tab-diff" type="button"
+          class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path>
+          </svg>
+          <span class="text-[11px] font-semibold">Gün Farkı</span>
+        </button>
+
+        <!-- Gelecek Modüller İçin Yer Tutucu -->
+        <button id="nav-tab-soon" type="button"
+          class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 dark:text-slate-500 opacity-75 transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
+          </svg>
+          <span class="text-[11px] font-medium">Yakında</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Bildirim (Toast) Kutusu -->
+    <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl opacity-0 pointer-events-none transition-all duration-200 z-50 whitespace-nowrap">
+      Kopyalandı
+    </div>
+
+  </div>
+
+  <script>
+    // Türkçe Ay ve Gün İsimleri (Çevrimdışı tam destek)
+    const AYLAR = [
+      'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
+      'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'
+    ];
+    const GUNLER = [
+      'Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'
+    ];
+
+    // Uygulama Durumu (State)
+    let isAddMode = true; // true: Ekle (+), false: Çıkar (-)
+    let lastCopiedText = '';
+
+    // Yardımcı: Date nesnesini YYYY-MM-DD formatına çevir (yerel saat dilimi güvenli)
+    function toInputDate(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    // Yardımcı: YYYY-MM-DD string'ini yerel Date nesnesine çevir (saat 12:00 yaz saati kaymalarını önler)
+    function parseInputDate(str) {
+      if (!str) return null;
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d, 12, 0, 0);
+    }
+
+    // Yardımcı: Türkçe uzun tarih formatı (Örn: "21 Aralık 2026")
+    function formatTurkishDate(date) {
+      return `${date.getDate()} ${AYLAR[date.getMonth()]} ${date.getFullYear()}`;
+    }
+
+    // Yardımcı: Kısa tarih formatı (Örn: "21.12.2026")
+    function formatShortDate(date) {
+      const d = String(date.getDate()).padStart(2, '0');
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      return `${d}.${m}.${date.getFullYear()}`;
+    }
+
+    // Toast bildirimi göster
+    let toastTimer;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-2');
+      }, 2200);
+    }
+
+    // Panoya kopyalama (iFrame ve mobil tarayıcı uyumlu)
+    function copyToClipboard(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(`Kopyalandı: ${text}`);
+      } catch (err) {
+        showToast('Kopyalanamadı');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // Sekme 1: Vade / Gün Ekle-Çıkar Hesaplaması
+    function calculateAddDays() {
+      const startInput = document.getElementById('add-start-date').value;
+      const rawDays = parseInt(document.getElementById('days-input').value, 10);
+      const startDate = parseInputDate(startInput);
+
+      if (!startDate || isNaN(rawDays)) {
+        document.getElementById('result-date-text').textContent = '—';
+        document.getElementById('result-day-name').textContent = 'Tarih veya gün giriniz';
+        document.getElementById('result-short-date').textContent = '';
+        document.getElementById('weekend-alert').classList.add('hidden');
+        return;
+      }
+
+      // Kullanıcı doğrudan negatif sayı girdiyse ona göre davran, değilse Ekle/Çıkar modunu uygula
+      const effectiveDays = rawDays < 0 ? rawDays : (isAddMode ? rawDays : -rawDays);
+      const absDays = Math.abs(effectiveDays);
+
+      const targetDate = new Date(startDate.getTime());
+      targetDate.setDate(targetDate.getDate() + effectiveDays);
+
+      // Başlık etiketi
+      const labelEl = document.getElementById('result-label');
+      if (effectiveDays === 0) {
+        labelEl.textContent = 'Seçili Gün';
+      } else if (effectiveDays > 0) {
+        labelEl.textContent = `${absDays} Gün Sonra`;
+      } else {
+        labelEl.textContent = `${absDays} Gün Önce`;
+      }
+
+      const formattedDate = formatTurkishDate(targetDate);
+      const dayName = GUNLER[targetDate.getDay()];
+      const shortDate = formatShortDate(targetDate);
+
+      document.getElementById('result-date-text').textContent = formattedDate;
+      document.getElementById('result-day-name').textContent = dayName;
+      document.getElementById('result-short-date').textContent = shortDate;
+
+      // Kopyalanacak metin
+      lastCopiedText = `${formattedDate} ${dayName}`;
+
+      // Hafta sonu kontrolü (0: Pazar, 6: Cumartesi)
+      const dayOfWeek = targetDate.getDay();
+      const alertBox = document.getElementById('weekend-alert');
+
+      if (dayOfWeek === 6 || dayOfWeek === 0) {
+        const nextBusiness = new Date(targetDate.getTime());
+        nextBusiness.setDate(nextBusiness.getDate() + (dayOfWeek === 6 ? 2 : 1));
+        document.getElementById('weekend-title').textContent = `${dayName} Gününe Denk Geliyor`;
+        document.getElementById('next-business-day').textContent = `${formatTurkishDate(nextBusiness)} Pazartesi`;
+        alertBox.classList.remove('hidden');
+      } else {
+        alertBox.classList.add('hidden');
+      }
+
+      // Hızlı seçim butonlarını vurgula
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        const val = parseInt(btn.dataset.days, 10);
+        if (val === absDays && rawDays >= 0) {
+          btn.className = 'preset-btn px-3.5 py-2 rounded-xl text-xs font-bold border border-blue-600 bg-blue-600 text-white shadow-sm active:scale-95 transition';
+        } else {
+          btn.className = 'preset-btn px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 active:scale-95 transition';
+        }
+      });
+    }
+
+    // Sekme 2: İki Tarih Arası Gün Farkı
+    function calculateDiffDays() {
+      const start = parseInputDate(document.getElementById('diff-start-date').value);
+      const end = parseInputDate(document.getElementById('diff-end-date').value);
+
+      if (!start || !end) return;
+
+      const msPerDay = 1000 * 60 * 60 * 24;
+      const diffDays = Math.round((end.getTime() - start.getTime()) / msPerDay);
+      const absDays = Math.abs(diffDays);
+
+      document.getElementById('diff-days-total').textContent = absDays.toLocaleString('tr-TR');
+
+      const badge = document.getElementById('diff-status-badge');
+      if (diffDays > 0) {
+        badge.textContent = `${absDays} gün kaldı`;
+        badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+      } else if (diffDays < 0) {
+        badge.textContent = `${absDays} gün geçti`;
+        badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30';
+      } else {
+        badge.textContent = 'Aynı gün';
+        badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30';
+      }
+
+      // Ay ve hafta kırılımı
+      const months = Math.floor(absDays / 30);
+      const remMonthDays = absDays % 30;
+      document.getElementById('diff-months-text').textContent =
+        months > 0 ? `${months} ay ${remMonthDays} gün` : `${absDays} gün`;
+
+      const weeks = Math.floor(absDays / 7);
+      const remWeekDays = absDays % 7;
+      document.getElementById('diff-weeks-text').textContent =
+        weeks > 0 ? `${weeks} hafta ${remWeekDays} gün` : `${absDays} gün`;
+    }
+
+    // Ekle / Çıkar Modu Arayüz Güncellemesi
+    function setMode(add) {
+      isAddMode = add;
+      const btnAdd = document.getElementById('mode-add');
+      const btnSub = document.getElementById('mode-sub');
+      if (add) {
+        btnAdd.className = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-navy-900 text-white dark:bg-blue-600 shadow-sm';
+        btnSub.className = 'px-3 py-1 rounded-lg text-xs font-bold transition text-slate-600 dark:text-slate-400';
+      } else {
+        btnSub.className = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-navy-900 text-white dark:bg-blue-600 shadow-sm';
+        btnAdd.className = 'px-3 py-1 rounded-lg text-xs font-bold transition text-slate-600 dark:text-slate-400';
+      }
+      calculateAddDays();
+    }
+
+    // Sekme Değiştirme
+    function switchTab(tabName) {
+      const tabAdd = document.getElementById('tab-add');
+      const tabDiff = document.getElementById('tab-diff');
+      const navAdd = document.getElementById('nav-tab-add');
+      const navDiff = document.getElementById('nav-tab-diff');
+
+      const activeClasses = 'flex flex-col items-center justify-center py-1.5 rounded-xl text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 transition';
+      const inactiveClasses = 'flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 transition';
+
+      if (tabName === 'add') {
+        tabAdd.classList.remove('hidden');
+        tabDiff.classList.add('hidden');
+        navAdd.className = activeClasses;
+        navDiff.className = inactiveClasses;
+      } else if (tabName === 'diff') {
+        tabAdd.classList.add('hidden');
+        tabDiff.classList.remove('hidden');
+        navAdd.className = inactiveClasses;
+        navDiff.className = activeClasses;
+      }
+    }
+
+    // Tema Değiştirme ve Hafızada Tutma
+    function initTheme() {
+      const saved = localStorage.getItem('is-asistani-theme');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isDark = saved ? saved === 'dark' : prefersDark;
+      applyTheme(isDark);
+    }
+
+    function applyTheme(isDark) {
+      document.documentElement.classList.toggle('dark', isDark);
+      document.getElementById('icon-moon').classList.toggle('hidden', isDark);
+      document.getElementById('icon-sun').classList.toggle('hidden', !isDark);
+    }
+
+    // Başlangıç Kurulumu
+    window.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+
+      const today = new Date();
+      const todayStr = toInputDate(today);
+
+      // Header bugünün tarihi
+      document.getElementById('header-today').textContent =
+        `${formatTurkishDate(today)} ${GUNLER[today.getDay()]}`;
+
+      // Varsayılan tarihleri doldur
+      document.getElementById('add-start-date').value = todayStr;
+      document.getElementById('diff-start-date').value = todayStr;
+
+      const defaultEnd = new Date(today.getTime());
+      defaultEnd.setDate(defaultEnd.getDate() + 180);
+      document.getElementById('diff-end-date').value = toInputDate(defaultEnd);
+
+      // İlk hesaplamaları çalıştır
+      calculateAddDays();
+      calculateDiffDays();
+
+      // Olay Dinleyicileri (Event Listeners)
+      document.getElementById('theme-toggle').addEventListener('click', () => {
+        const nowDark = !document.documentElement.classList.contains('dark');
+        applyTheme(nowDark);
+        localStorage.setItem('is-asistani-theme', nowDark ? 'dark' : 'light');
+      });
+
+      document.getElementById('add-start-date').addEventListener('change', calculateAddDays);
+      document.getElementById('days-input').addEventListener('input', calculateAddDays);
+
+      document.getElementById('btn-reset-today').addEventListener('click', () => {
+        document.getElementById('add-start-date').value = toInputDate(new Date());
+        calculateAddDays();
+        showToast('Başlangıç bugüne sıfırlandı');
+      });
+
+      document.getElementById('mode-add').addEventListener('click', () => setMode(true));
+      document.getElementById('mode-sub').addEventListener('click', () => setMode(false));
+
+      document.getElementById('btn-step-minus').addEventListener('click', () => {
+        const input = document.getElementById('days-input');
+        const current = parseInt(input.value, 10) || 0;
+        input.value = Math.max(0, current - 1);
+        calculateAddDays();
+      });
+
+      document.getElementById('btn-step-plus').addEventListener('click', () => {
+        const input = document.getElementById('days-input');
+        const current = parseInt(input.value, 10) || 0;
+        input.value = current + 1;
+        calculateAddDays();
+      });
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('days-input').value = btn.dataset.days;
+          calculateAddDays();
+        });
+      });
+
+      document.getElementById('btn-copy-result').addEventListener('click', () => {
+        if (lastCopiedText) copyToClipboard(lastCopiedText);
+      });
+
+      // Sekme 2 dinleyicileri
+      document.getElementById('diff-start-date').addEventListener('change', calculateDiffDays);
+      document.getElementById('diff-end-date').addEventListener('change', calculateDiffDays);
+      document.getElementById('btn-diff-today').addEventListener('click', () => {
+        document.getElementById('diff-start-date').value = toInputDate(new Date());
+        calculateDiffDays();
+      });
+
+      // Alt menü geçişleri
+      document.getElementById('nav-tab-add').addEventListener('click', () => switchTab('add'));
+      document.getElementById('nav-tab-diff').addEventListener('click', () => switchTab('diff'));
+      document.getElementById('nav-tab-soon').addEventListener('click', () => {
+        showToast('Yeni araçları dilediğinde ekleyebiliriz');
+      });
+    });
+  </script>
+</body>
+</html>
+```
